@@ -1,0 +1,37 @@
+name: Build MoussaOCR Windows EXE
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project zip
+        run: |
+          Z=$(ls MoussaOCR-Windows*.zip 2>/dev/null | head -1 || true)
+          if [ -z "$Z" ]; then echo "::error::ارفع ملف MoussaOCR-Windows.zip في الصفحة الرئيسية للمستودع"; exit 1; fi
+          mkdir work && unzip -q -o "$Z" -d work
+          B=$(find work -name build-windows.sh | head -1)
+          echo "SRC=$(cd "$(dirname "$B")/.." && pwd)" >> "$GITHUB_ENV"
+
+      - name: Install tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis p7zip-full zip
+
+      - name: Build Windows installer
+        run: bash "$SRC/build/build-windows.sh"
+
+      - name: Publish release with download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="moussa-exe-${{ github.run_number }}"
+          gh release create "$TAG" "$SRC/out/MoussaOCR-Setup.zip" \
+            --repo "${{ github.repository }}" --title "moussa-exe $TAG" \
+            --notes "تصميم المستشار محمد موسى - مثبّت الكمبيوتر (فك الضغط ثم شغّل الملف)"
+          {
+            echo "### رابط التحميل"
+            echo "- الكمبيوتر (فك الضغط ثم شغّل الملف): https://github.com/${{ github.repository }}/releases/download/$TAG/MoussaOCR-Setup.zip"
+          } >> "$GITHUB_STEP_SUMMARY"
